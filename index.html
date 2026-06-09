@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="인터랙티브 온라인 주산 학습 - 주판으로 수학을 재미있게 배워보세요! 기초부터 고급 연산까지 단계별 학습을 제공합니다." />
+  <meta name="keywords" content="주산, 주판, 수학, 학습, 어린이, abacus, 온라인 학습" />
+  <meta name="author" content="tramper2" />
+  <meta property="og:title" content="주판 마스터 - 온라인 주산 학습" />
+  <meta property="og:description" content="인터랙티브 주판으로 수학을 재미있게 배워보세요!" />
+  <meta property="og:type" content="website" />
+  <title>주판 마스터 | 온라인 주산 학습</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Outfit:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ===== HEADER / NAV ===== -->
+  <header class="site-header" id="site-header">
+    <nav class="nav-container">
+      <div class="nav-logo">
+        <span class="logo-icon">🧮</span>
+        <span class="logo-text">주판 마스터</span>
+      </div>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#" class="nav-link active" data-page="home" id="nav-home">홈</a></li>
+        <li><a href="#" class="nav-link" data-page="learn" id="nav-learn">학습하기</a></li>
+        <li><a href="#" class="nav-link" data-page="practice" id="nav-practice">연습하기</a></li>
+        <li><a href="#" class="nav-link" data-page="tutorial" id="nav-tutorial">사용법</a></li>
+      </ul>
+      <button class="hamburger" id="hamburger" aria-label="메뉴 열기">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="main-content" id="main-content">
+
+    <!-- HOME PAGE -->
+    <section class="page active" id="page-home">
+      <div class="hero-section">
+        <div class="hero-bg-orb orb1"></div>
+        <div class="hero-bg-orb orb2"></div>
+        <div class="hero-bg-orb orb3"></div>
+        <div class="hero-content">
+          <div class="hero-badge">✨ 디지털 주산 교실</div>
+          <h1 class="hero-title">주판으로 배우는<br /><span class="gradient-text">수학의 즐거움</span></h1>
+          <p class="hero-desc">인터랙티브 주판으로 기초 연산부터 고급 계산까지<br />단계별로 즐겁게 학습해 보세요.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="btn-start-learn" data-target="learn">
+              <span>학습 시작하기</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </button>
+            <button class="btn btn-secondary" id="btn-tutorial" data-target="tutorial">사용법 보기</button>
+          </div>
+        </div>
+        <div class="hero-preview">
+          <div class="preview-card">
+            <div class="mini-abacus" id="hero-mini-abacus"><!-- JS renders --></div>
+            <div class="preview-number" id="hero-display">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="features-section">
+        <h2 class="section-title">학습 프로그램</h2>
+        <div class="features-grid">
+          <div class="feature-card" id="fc-basic">
+            <div class="feature-icon">🔢</div>
+            <h3>기초 학습</h3>
+            <p>숫자 표현과 자릿값을 주판으로 익혀보세요</p>
+            <button class="btn-feature" data-target="learn" data-mode="basic">시작하기 →</button>
+          </div>
+          <div class="feature-card" id="fc-add">
+            <div class="feature-icon">➕</div>
+            <h3>덧셈 & 뺄셈</h3>
+            <p>주판을 이용한 덧셈과 뺄셈을 연습해보세요</p>
+            <button class="btn-feature" data-target="practice" data-mode="addsub">시작하기 →</button>
+          </div>
+          <div class="feature-card" id="fc-multi">
+            <div class="feature-icon">✖️</div>
+            <h3>곱셈 & 나눗셈</h3>
+            <p>고급 연산으로 주산 실력을 키워보세요</p>
+            <button class="btn-feature" data-target="practice" data-mode="muldiv">시작하기 →</button>
+          </div>
+          <div class="feature-card" id="fc-speed">
+            <div class="feature-icon">⚡</div>
+            <h3>스피드 연습</h3>
+            <p>타임어택으로 계산 속도를 높여보세요</p>
+            <button class="btn-feature" data-target="practice" data-mode="speed">시작하기 →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <div class="stat-item">
+          <div class="stat-number" id="stat-sessions" data-target="0">0</div>
+          <div class="stat-label">오늘 학습 세션</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-number" id="stat-correct" data-target="0">0</div>
+          <div class="stat-label">맞은 문제</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-number" id="stat-streak" data-target="0">0</div>
+          <div class="stat-label">연속 정답</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEARN PAGE -->
+    <section class="page" id="page-learn">
+      <div class="page-header">
+        <h1>학습 모드</h1>
+        <p>주판 조작을 직접 해보며 숫자를 익혀보세요</p>
+      </div>
+      <div class="learn-layout">
+        <div class="learn-controls panel">
+          <h3>학습 단계</h3>
+          <div class="mode-selector" id="learn-mode-selector">
+            <button class="mode-btn active" data-mode="free" id="lmode-free">자유 연습</button>
+            <button class="mode-btn" data-mode="number" id="lmode-number">숫자 표현</button>
+            <button class="mode-btn" data-mode="place" id="lmode-place">자릿값</button>
+          </div>
+          <div class="learn-instruction" id="learn-instruction">
+            <div class="instruction-icon">💡</div>
+            <p id="instruction-text">주판의 구슬을 클릭하여 숫자를 표현해 보세요.</p>
+          </div>
+          <div class="target-display" id="target-display" style="display:none">
+            <div class="target-label">목표 숫자</div>
+            <div class="target-number" id="target-number">0</div>
+            <button class="btn btn-sm btn-primary" id="btn-check-learn">확인하기</button>
+            <button class="btn btn-sm btn-secondary" id="btn-next-learn">다음 문제</button>
+          </div>
+          <div class="feedback-box" id="learn-feedback" style="display:none"></div>
+        </div>
+        <div class="abacus-container panel" id="learn-abacus-panel">
+          <div class="abacus-display">
+            <div class="current-value-label">현재 값</div>
+            <div class="current-value" id="learn-value">0</div>
+          </div>
+          <div id="learn-abacus"><!-- Abacus renders here --></div>
+          <div class="abacus-controls-bottom">
+            <button class="btn btn-sm btn-ghost" id="btn-reset-learn">초기화 ↺</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRACTICE PAGE -->
+    <section class="page" id="page-practice">
+      <div class="page-header">
+        <h1>연습 모드</h1>
+        <p>문제를 풀며 주산 실력을 키워보세요</p>
+      </div>
+      <div class="practice-layout">
+        <!-- 설정 패널 -->
+        <div class="practice-sidebar">
+          <div class="panel settings-panel">
+            <h3>⚙️ 설정</h3>
+            <div class="setting-group">
+              <label>연산 종류</label>
+              <div class="radio-group" id="op-selector">
+                <label class="radio-label"><input type="radio" name="op" value="add" checked id="op-add" /> 덧셈</label>
+                <label class="radio-label"><input type="radio" name="op" value="sub" id="op-sub" /> 뺄셈</label>
+                <label class="radio-label"><input type="radio" name="op" value="addsub" id="op-addsub" /> 혼합</label>
+                <label class="radio-label"><input type="radio" name="op" value="mul" id="op-mul" /> 곱셈</label>
+              </div>
+            </div>
+            <div class="setting-group">
+              <label for="difficulty-select">난이도</label>
+              <select class="styled-select" id="difficulty-select">
+                <option value="easy">쉬움 (1자리)</option>
+                <option value="medium" selected>보통 (2자리)</option>
+                <option value="hard">어려움 (3자리)</option>
+              </select>
+            </div>
+            <div class="setting-group">
+              <label>
+                <input type="checkbox" id="timer-toggle" /> 타이머 사용
+              </label>
+              <div id="timer-settings" style="display:none">
+                <select class="styled-select" id="timer-duration">
+                  <option value="30">30초</option>
+                  <option value="60" selected>1분</option>
+                  <option value="120">2분</option>
+                  <option value="300">5분</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary w-full" id="btn-start-practice">연습 시작</button>
+          </div>
+
+          <div class="panel score-panel">
+            <h3>📊 점수</h3>
+            <div class="score-grid">
+              <div class="score-item">
+                <span class="score-val" id="score-correct">0</span>
+                <span class="score-lbl">정답</span>
+              </div>
+              <div class="score-item">
+                <span class="score-val" id="score-wrong">0</span>
+                <span class="score-lbl">오답</span>
+              </div>
+              <div class="score-item">
+                <span class="score-val" id="score-streak">0</span>
+                <span class="score-lbl">연속</span>
+              </div>
+              <div class="score-item">
+                <span class="score-val" id="score-pct">—</span>
+                <span class="score-lbl">정답률</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 메인 연습 영역 -->
+        <div class="practice-main">
+          <div class="panel problem-panel">
+            <div class="timer-bar-wrap" id="timer-bar-wrap" style="display:none">
+              <div class="timer-bar" id="timer-bar"></div>
+              <span class="timer-text" id="timer-text">60</span>
+            </div>
+            <div class="problem-display" id="problem-display">
+              <div class="problem-start-msg">
+                <span>⬅</span> 설정 후 <strong>연습 시작</strong>을 눌러주세요
+              </div>
+            </div>
+            <div class="answer-section" id="answer-section" style="display:none">
+              <div class="abacus-display">
+                <div class="current-value-label">주판 값</div>
+                <div class="current-value" id="practice-value">0</div>
+              </div>
+              <div id="practice-abacus"><!-- Abacus renders here --></div>
+              <div class="answer-controls">
+                <button class="btn btn-ghost" id="btn-reset-practice">초기화 ↺</button>
+                <button class="btn btn-primary" id="btn-submit">정답 제출</button>
+                <button class="btn btn-secondary" id="btn-skip">건너뛰기</button>
+              </div>
+              <div class="feedback-box" id="practice-feedback" style="display:none"></div>
+            </div>
+          </div>
+
+          <div class="panel history-panel" id="history-panel">
+            <h3>풀이 기록</h3>
+            <ul class="history-list" id="history-list">
+              <li class="history-empty">아직 풀이 기록이 없습니다.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TUTORIAL PAGE -->
+    <section class="page" id="page-tutorial">
+      <div class="page-header">
+        <h1>주판 사용법</h1>
+        <p>단계별로 주판 사용법을 익혀보세요</p>
+      </div>
+      <div class="tutorial-layout">
+        <div class="tutorial-sidebar panel">
+          <h3>📖 목차</h3>
+          <ul class="toc-list" id="toc-list">
+            <li class="toc-item active" data-step="0" id="toc-0">① 주판의 구조</li>
+            <li class="toc-item" data-step="1" id="toc-1">② 구슬의 의미</li>
+            <li class="toc-item" data-step="2" id="toc-2">③ 숫자 표현하기</li>
+            <li class="toc-item" data-step="3" id="toc-3">④ 덧셈 방법</li>
+            <li class="toc-item" data-step="4" id="toc-4">⑤ 뺄셈 방법</li>
+            <li class="toc-item" data-step="5" id="toc-5">⑥ 연습 문제</li>
+          </ul>
+        </div>
+        <div class="tutorial-content panel">
+          <div id="tutorial-step-content"><!-- JS renders --></div>
+          <div class="tutorial-nav">
+            <button class="btn btn-secondary" id="btn-tut-prev" disabled>← 이전</button>
+            <div class="step-dots" id="step-dots"></div>
+            <button class="btn btn-primary" id="btn-tut-next">다음 →</button>
+          </div>
+        </div>
+        <div class="tutorial-demo panel" id="tutorial-demo-panel">
+          <h3>데모 주판</h3>
+          <div id="tutorial-abacus"><!-- Abacus renders here --></div>
+          <div class="abacus-display">
+            <div class="current-value-label">현재 값</div>
+            <div class="current-value" id="tutorial-value">0</div>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btn-reset-tutorial">초기화</button>
+          <div class="tutorial-hint" id="tutorial-hint"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- TOAST NOTIFICATIONS -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- SCRIPTS -->
+  <script src="abacus.js"></script>
+  <script src="tutorial.js"></script>
+  <script src="practice.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

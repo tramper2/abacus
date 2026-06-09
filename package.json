@@ -1,0 +1,20 @@
+{
+  "name": "abacus-master",
+  "version": "1.0.0",
+  "description": "온라인 주산(주판) 학습 웹앱 — Interactive Abacus Learning App",
+  "homepage": "https://tramper2.github.io/abacus",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tramper2/abacus.git"
+  },
+  "scripts": {
+    "deploy": "gh-pages -d . -x 'node_modules/**' --dotfiles false",
+    "predeploy": "echo Deploying to GitHub Pages..."
+  },
+  "devDependencies": {
+    "gh-pages": "^6.1.1"
+  },
+  "keywords": ["주산", "주판", "abacus", "soroban", "math", "learning", "education"],
+  "author": "tramper2",
+  "license": "MIT"
+}
