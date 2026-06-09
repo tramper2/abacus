@@ -596,7 +596,7 @@ img { max-width: 100%; }
   100% { transform: scale(1); opacity: 1; }
 }
 
-.learn-abacus-panel { display: flex; flex-direction: column; align-items: center; }
+#learn-abacus-panel { display: flex; flex-direction: column; align-items: center; }
 
 /* ===================================================
    PRACTICE PAGE
