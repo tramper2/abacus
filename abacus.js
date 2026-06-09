@@ -39,17 +39,6 @@ const HBY_ACTIVE   = SEP_Y - C.BH - 8;
 function earthActiveY(idx)   { return ET + C.EARTH_PAD + idx * SLOT_H + C.BH; }
 function earthInactiveY(idx) { return EB - C.EARTH_PAD - (C.EARTH_BEADS - 1 - idx) * SLOT_H - C.BH; }
 
-// SVG gradient IDs
-const GID = {
-  frame:    'ag_frame',
-  rod:      'ag_rod',
-  sep:      'ag_sep',
-  heaven:   'ag_hb',          // heaven bead
-  earth:    ['ag_eb0', 'ag_eb1', 'ag_eb2', 'ag_eb3'],  // earth beads by row
-  shadow:   'ag_shadow',
-  glow:     'ag_glow',
-};
-
 // Column labels (left → right = high → low)
 const COL_LABELS = ['백만','십만','만','천','백','십','일'];
 
@@ -72,6 +61,22 @@ class Abacus {
     this.earthState  = new Array(this.cols).fill(0);  // 0..4
 
     this._beadEls = { heaven: [], earth: [] };
+
+    // Instance-specific SVG IDs to prevent conflicts when multiple abacuses coexist on a single-page app.
+    this.gid = {
+      frame:    `ag_frame_${this.containerId}`,
+      rod:      `ag_rod_${this.containerId}`,
+      sep:      `ag_sep_${this.containerId}`,
+      heaven:   `ag_hb_${this.containerId}`,
+      earth:    [
+        `ag_eb0_${this.containerId}`,
+        `ag_eb1_${this.containerId}`,
+        `ag_eb2_${this.containerId}`,
+        `ag_eb3_${this.containerId}`
+      ],
+      shadow:   `ag_shadow_${this.containerId}`,
+      glow:     `ag_glow_${this.containerId}`,
+    };
 
     this._render();
     this._attachEvents();
@@ -113,7 +118,10 @@ class Abacus {
   /* ── Rendering ────────────────────────────────── */
   _render() {
     const el = document.getElementById(this.containerId);
-    if (!el) return;
+    if (!el) {
+      console.error(`[Abacus] Container element #${this.containerId} not found in _render!`);
+      return;
+    }
 
     // Compute actual width/height accounting for column count
     const w = C.FPX * 2 + (this.cols - 1) * C.ROD_GAP;
@@ -157,7 +165,7 @@ class Abacus {
     const defs = this._el('defs');
     defs.innerHTML = `
       <!-- Wooden frame gradient -->
-      <linearGradient id="${GID.frame}" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="${this.gid.frame}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%"   stop-color="#F0A030"/>
         <stop offset="35%"  stop-color="#C8720A"/>
         <stop offset="70%"  stop-color="#9B4F0A"/>
@@ -165,14 +173,14 @@ class Abacus {
       </linearGradient>
 
       <!-- Separator -->
-      <linearGradient id="${GID.sep}" x1="0" y1="0" x2="1" y2="0">
+      <linearGradient id="${this.gid.sep}" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0%"   stop-color="#8B5500"/>
         <stop offset="50%"  stop-color="#D4900A"/>
         <stop offset="100%" stop-color="#8B5500"/>
       </linearGradient>
 
       <!-- Rod -->
-      <linearGradient id="${GID.rod}" x1="0" y1="0" x2="1" y2="0">
+      <linearGradient id="${this.gid.rod}" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0%"   stop-color="#7A4A00"/>
         <stop offset="40%"  stop-color="#C4840A"/>
         <stop offset="60%"  stop-color="#C4840A"/>
@@ -180,47 +188,47 @@ class Abacus {
       </linearGradient>
 
       <!-- Heaven bead: Blue -->
-      <radialGradient id="${GID.heaven}" cx="35%" cy="28%" r="70%">
+      <radialGradient id="${this.gid.heaven}" cx="35%" cy="28%" r="70%">
         <stop offset="0%"   stop-color="#90CAF9"/>
         <stop offset="45%"  stop-color="#1565C0"/>
         <stop offset="100%" stop-color="#0A2A7A"/>
       </radialGradient>
 
       <!-- Earth bead 0: Green (closest to separator when active) -->
-      <radialGradient id="${GID.earth[0]}" cx="35%" cy="28%" r="70%">
+      <radialGradient id="${this.gid.earth[0]}" cx="35%" cy="28%" r="70%">
         <stop offset="0%"   stop-color="#A5D6A7"/>
         <stop offset="45%"  stop-color="#2E7D32"/>
         <stop offset="100%" stop-color="#1A4520"/>
       </radialGradient>
 
       <!-- Earth bead 1: Yellow-Amber -->
-      <radialGradient id="${GID.earth[1]}" cx="35%" cy="28%" r="70%">
+      <radialGradient id="${this.gid.earth[1]}" cx="35%" cy="28%" r="70%">
         <stop offset="0%"   stop-color="#FFE082"/>
         <stop offset="45%"  stop-color="#F9A825"/>
         <stop offset="100%" stop-color="#C67700"/>
       </radialGradient>
 
       <!-- Earth bead 2: Orange -->
-      <radialGradient id="${GID.earth[2]}" cx="35%" cy="28%" r="70%">
+      <radialGradient id="${this.gid.earth[2]}" cx="35%" cy="28%" r="70%">
         <stop offset="0%"   stop-color="#FFAB91"/>
         <stop offset="45%"  stop-color="#E64A19"/>
         <stop offset="100%" stop-color="#8B2500"/>
       </radialGradient>
 
       <!-- Earth bead 3: Red (farthest from separator when active) -->
-      <radialGradient id="${GID.earth[3]}" cx="35%" cy="28%" r="70%">
+      <radialGradient id="${this.gid.earth[3]}" cx="35%" cy="28%" r="70%">
         <stop offset="0%"   stop-color="#EF9A9A"/>
         <stop offset="45%"  stop-color="#C62828"/>
         <stop offset="100%" stop-color="#7F0000"/>
       </radialGradient>
 
       <!-- Drop shadow for all beads -->
-      <filter id="${GID.shadow}" x="-25%" y="-25%" width="150%" height="150%">
+      <filter id="${this.gid.shadow}" x="-25%" y="-25%" width="150%" height="150%">
         <feDropShadow dx="1.5" dy="2.5" stdDeviation="2.5" flood-color="rgba(0,0,0,0.55)"/>
       </filter>
 
       <!-- Glow for active beads -->
-      <filter id="${GID.glow}" x="-35%" y="-35%" width="170%" height="170%">
+      <filter id="${this.gid.glow}" x="-35%" y="-35%" width="170%" height="170%">
         <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="rgba(255,255,255,0.45)"/>
         <feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,0.4)"/>
       </filter>
@@ -235,7 +243,7 @@ class Abacus {
     // Outer frame body
     g.appendChild(this._el('rect', {
       x: 0, y: 0, width: w, height: h, rx: 14, ry: 14,
-      fill: `url(#${GID.frame})`,
+      fill: `url(#${this.gid.frame})`,
       stroke: '#5A2A00', 'stroke-width': 2,
     }));
 
@@ -249,7 +257,7 @@ class Abacus {
     // Separator bar
     g.appendChild(this._el('rect', {
       x: 8, y: SEP_Y, width: w - 16, height: C.SEP_H, rx: 3, ry: 3,
-      fill: `url(#${GID.sep})`,
+      fill: `url(#${this.gid.sep})`,
       stroke: '#8B5500', 'stroke-width': 1,
     }));
 
@@ -274,7 +282,7 @@ class Abacus {
     return this._el('line', {
       x1: x, y1: C.FPY + 2,
       x2: x, y2: h - C.FPY - 2,
-      stroke: `url(#${GID.rod})`,
+      stroke: `url(#${this.gid.rod})`,
       'stroke-width': 3.5,
       'stroke-linecap': 'round',
     });
@@ -297,19 +305,18 @@ class Abacus {
       style: `cursor:${this.readonly ? 'default' : 'pointer'}`,
       transform: `translate(${x},${inactiveY})`,
     });
-    // Store metadata
-    g.dataset.col      = col;
-    g.dataset.type     = type;
-    g.dataset.idx      = idx;
-    g.dataset.inactiveY = inactiveY;
-    g.dataset.activeY   = activeY;
-    g.dataset.x         = x;
+    g.setAttribute('data-col', col);
+    g.setAttribute('data-type', type);
+    g.setAttribute('data-idx', idx);
+    g.setAttribute('data-inactive-y', inactiveY);
+    g.setAttribute('data-active-y', activeY);
+    g.setAttribute('data-x', x);
 
     // Shadow/glow (applied to body)
     const body = this._el('path', {
       d: this._hexPath(hw, hh),
       fill: `url(#${gradId})`,
-      filter: `url(#${GID.shadow})`,
+      filter: `url(#${this.gid.shadow})`,
       class: 'bead-body',
     });
     g.appendChild(body);
@@ -341,14 +348,14 @@ class Abacus {
 
   /* ── Heaven Bead ────────────────────────────────── */
   _buildHeavenBead(col, x) {
-    const g = this._makeBead(GID.heaven, HBY_INACTIVE, HBY_ACTIVE, col, 'heaven');
+    const g = this._makeBead(this.gid.heaven, HBY_INACTIVE, HBY_ACTIVE, col, 'heaven');
     this._beadEls.heaven[col][0] = g;
     return g;
   }
 
   /* ── Earth Bead ─────────────────────────────────── */
   _buildEarthBead(col, idx, x) {
-    const gradId = GID.earth[idx] ?? GID.earth[3];
+    const gradId = this.gid.earth[idx] ?? this.gid.earth[3];
     const g = this._makeBead(
       gradId,
       earthInactiveY(idx),
@@ -383,19 +390,25 @@ class Abacus {
   _attachEvents() {
     if (this.readonly) return;
     const el = document.getElementById(this.containerId);
-    if (!el) return;
+    if (!el) {
+      console.error(`[Abacus] Container element #${this.containerId} not found in _attachEvents!`);
+      return;
+    }
 
+    console.log(`[Abacus] Attaching click listener to container #${this.containerId}`);
     el.addEventListener('click', (e) => {
+      console.log(`[Abacus] Click detected in #${this.containerId}. Target:`, e.target);
       const bead = e.target.closest('.bead');
+      console.log(`[Abacus] Closest bead element:`, bead);
       if (!bead) return;
-      const col  = parseInt(bead.dataset.col);
-      const type = bead.dataset.type;
+      const col  = parseInt(bead.getAttribute('data-col'));
+      const type = bead.getAttribute('data-type');
 
       if (type === 'heaven') {
         this.heavenState[col] ^= 1;
         this._updateHeavenBead(col);
       } else {
-        const idx = parseInt(bead.dataset.idx);
+        const idx = parseInt(bead.getAttribute('data-idx'));
         const cur = this.earthState[col];
         this.earthState[col] = cur <= idx ? idx + 1 : idx;
         this._updateEarthBeads(col);
@@ -417,7 +430,7 @@ class Abacus {
     if (!g) return;
     const isActive = this.heavenState[col] === 1;
     const y = isActive ? HBY_ACTIVE : HBY_INACTIVE;
-    const x = parseFloat(g.dataset.x);
+    const x = parseFloat(g.getAttribute('data-x'));
     g.setAttribute('transform', `translate(${x},${y})`);
     this._setActiveClass(g, isActive);
   }
@@ -429,7 +442,7 @@ class Abacus {
       if (!g) continue;
       const isActive = b < n;
       const y = isActive ? earthActiveY(b) : earthInactiveY(b);
-      const x = parseFloat(g.dataset.x);
+      const x = parseFloat(g.getAttribute('data-x'));
       g.setAttribute('transform', `translate(${x},${y})`);
       this._setActiveClass(g, isActive);
     }
@@ -440,12 +453,12 @@ class Abacus {
       g.classList.remove('bead-inactive');
       g.classList.add('bead-active');
       const body = g.querySelector('.bead-body');
-      if (body) body.setAttribute('filter', `url(#${GID.glow})`);
+      if (body) body.setAttribute('filter', `url(#${this.gid.glow})`);
     } else {
       g.classList.remove('bead-active');
       g.classList.add('bead-inactive');
       const body = g.querySelector('.bead-body');
-      if (body) body.setAttribute('filter', `url(#${GID.shadow})`);
+      if (body) body.setAttribute('filter', `url(#${this.gid.shadow})`);
     }
   }
 
