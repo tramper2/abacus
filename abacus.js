@@ -1,129 +1,130 @@
 /**
- * abacus.js — Interactive Abacus Component
- * Renders an SVG-based soroban (Japanese/Korean 1-5 abacus)
- * with full click interaction and value computation.
+ * abacus.js — Interactive Abacus Component (v2)
+ * Hexagonal beads, row-based colors, fixed active/inactive positioning.
  */
 
 'use strict';
 
 /* ===================================================
-   ABACUS CONSTANTS
+   CONSTANTS
    =================================================== */
 const ABACUS_CONFIG = {
-  COLS: 7,            // number of rods (columns)
-  EARTH_BEADS: 4,     // beads below separator
-  HEAVEN_BEADS: 1,    // beads above separator
-  BEAD_W: 28,         // bead width (ellipse rx)
-  BEAD_H: 14,         // bead half-height (ellipse ry)
-  ROD_GAP: 48,        // horizontal gap between rods
-  FRAME_PAD_X: 36,    // horizontal padding of frame
-  FRAME_PAD_Y: 20,    // vertical padding
-  SEP_HEIGHT: 3,      // separator bar height
-  SEP_GAP: 10,        // extra gap around separator
+  COLS: 7,
+  EARTH_BEADS: 4,
+  BW: 21,         // bead hex half-width
+  BH: 12,         // bead hex half-height
+  ROD_GAP: 50,    // horizontal distance between rods
+  FPX: 30,        // frame horizontal padding
+  FPY: 20,        // frame vertical padding
+  SEP_H: 9,       // separator bar height
+  BGAP: 4,        // gap between stacked beads
+  HEAVEN_H: 72,   // height of heaven section
+  EARTH_H: 152,   // height of earth section
+  EARTH_PAD: 8,   // padding within earth section (top & bottom)
 };
 
-const C = ABACUS_CONFIG;
-const HEAVEN_SECTION_H = 60;        // height of heaven section
-const EARTH_SECTION_H  = 4 * (C.BEAD_H * 2 + 6) + 20;  // height of earth section
-const SEP_Y = C.FRAME_PAD_Y + HEAVEN_SECTION_H;
-const ABACUS_H = C.FRAME_PAD_Y * 2 + HEAVEN_SECTION_H + C.SEP_HEIGHT + EARTH_SECTION_H;
-const ABACUS_W = C.FRAME_PAD_X * 2 + (C.COLS - 1) * C.ROD_GAP;
+const C      = ABACUS_CONFIG;
+const SLOT_H = C.BH * 2 + C.BGAP;      // 28px per bead slot
+const SEP_Y  = C.FPY + C.HEAVEN_H;     // y of separator top
+const ET     = SEP_Y + C.SEP_H;        // earth section top
+const EB     = ET + C.EARTH_H;         // earth section bottom
+const AB_H   = EB + C.FPY;            // total SVG height
+const AB_W   = C.FPX * 2 + (C.COLS - 1) * C.ROD_GAP;  // total SVG width
+
+// Heaven bead Y positions
+const HBY_INACTIVE = C.FPY + C.BH + 8;
+const HBY_ACTIVE   = SEP_Y - C.BH - 8;
+
+// Earth bead Y positions (bead index 0 = closest to separator when active)
+function earthActiveY(idx)   { return ET + C.EARTH_PAD + idx * SLOT_H + C.BH; }
+function earthInactiveY(idx) { return EB - C.EARTH_PAD - (C.EARTH_BEADS - 1 - idx) * SLOT_H - C.BH; }
+
+// SVG gradient IDs
+const GID = {
+  frame:    'ag_frame',
+  rod:      'ag_rod',
+  sep:      'ag_sep',
+  heaven:   'ag_hb',          // heaven bead
+  earth:    ['ag_eb0', 'ag_eb1', 'ag_eb2', 'ag_eb3'],  // earth beads by row
+  shadow:   'ag_shadow',
+  glow:     'ag_glow',
+};
+
+// Column labels (left → right = high → low)
+const COL_LABELS = ['백만','십만','만','천','백','십','일'];
 
 /* ===================================================
    ABACUS CLASS
    =================================================== */
 class Abacus {
   /**
-   * @param {string} containerId  — id of the DOM element to render into
-   * @param {Object} [opts]
-   * @param {number} [opts.cols=7]          — number of columns (rods)
-   * @param {number} [opts.scale=1]         — SVG scale factor
-   * @param {function} [opts.onChange]      — callback(value) when value changes
-   * @param {boolean}  [opts.readonly=false] — disable interaction
+   * @param {string} containerId
+   * @param {{ cols?:number, scale?:number, onChange?:function, readonly?:boolean }} opts
    */
   constructor(containerId, opts = {}) {
     this.containerId = containerId;
-    this.cols   = opts.cols  ?? C.COLS;
-    this.scale  = opts.scale ?? 1;
-    this.readonly  = opts.readonly  ?? false;
-    this.onChange  = opts.onChange  ?? null;
+    this.cols     = opts.cols    ?? C.COLS;
+    this.scale    = opts.scale   ?? 1;
+    this.readonly = opts.readonly ?? false;
+    this.onChange = opts.onChange ?? null;
 
-    // State: for each column, track which beads are "active" (pushed toward sep)
-    // heavenState[col] = 0 or 1  (heaven bead active if 1)
-    // earthState[col]  = 0..4     (how many earth beads are active)
-    this.heavenState = new Array(this.cols).fill(0);
-    this.earthState  = new Array(this.cols).fill(0);
+    this.heavenState = new Array(this.cols).fill(0);  // 0|1
+    this.earthState  = new Array(this.cols).fill(0);  // 0..4
+
+    this._beadEls = { heaven: [], earth: [] };
 
     this._render();
     this._attachEvents();
   }
 
-  /* ---------- Public API ---------- */
-
-  /** Reset all beads to 0 */
+  /* ── Public API ──────────────────────────────── */
   reset() {
     this.heavenState.fill(0);
     this.earthState.fill(0);
-    this._updateAllBeads();
-    this._notifyChange();
+    this._updateAll();
+    this._notify();
   }
 
-  /** Get current numeric value */
   getValue() {
-    let val = 0;
+    let v = 0;
     for (let c = 0; c < this.cols; c++) {
-      const place = Math.pow(10, this.cols - 1 - c);
-      const digit = this.heavenState[c] * 5 + this.earthState[c];
-      val += digit * place;
+      const p = Math.pow(10, this.cols - 1 - c);
+      v += (this.heavenState[c] * 5 + this.earthState[c]) * p;
     }
-    return val;
+    return v;
   }
 
-  /**
-   * Set abacus to display a specific value.
-   * @param {number} n — non-negative integer
-   */
   setValue(n) {
     n = Math.max(0, Math.floor(n));
     for (let c = this.cols - 1; c >= 0; c--) {
-      const place = Math.pow(10, this.cols - 1 - c);
-      const digit = Math.floor(n / place) % 10;
-      this.heavenState[c] = digit >= 5 ? 1 : 0;
-      this.earthState[c]  = digit % 5;
+      const p = Math.pow(10, this.cols - 1 - c);
+      const d = Math.floor(n / p) % 10;
+      this.heavenState[c] = d >= 5 ? 1 : 0;
+      this.earthState[c]  = d % 5;
     }
-    this._updateAllBeads();
+    this._updateAll();
   }
 
-  /** Animate showing a target value step by step */
-  async animateTo(n, delayMs = 80) {
-    this.setValue(n);
-    // Simply update — more elaborate animations could be added
-    this._updateAllBeads();
-  }
-
-  /** Destroy and remove SVG */
   destroy() {
     const el = document.getElementById(this.containerId);
     if (el) el.innerHTML = '';
   }
 
-  /* ---------- SVG Rendering ---------- */
-
+  /* ── Rendering ────────────────────────────────── */
   _render() {
     const el = document.getElementById(this.containerId);
     if (!el) return;
 
-    const w = ABACUS_W;
-    const h = ABACUS_H;
-    const svgW = w * this.scale;
-    const svgH = h * this.scale;
+    // Compute actual width/height accounting for column count
+    const w = C.FPX * 2 + (this.cols - 1) * C.ROD_GAP;
+    const h = AB_H;
 
-    const svg = this._svg('svg', {
-      id: `abacus-svg-${this.containerId}`,
+    const svg = this._el('svg', {
+      id: `svg_${this.containerId}`,
       class: 'abacus-svg',
       viewBox: `0 0 ${w} ${h}`,
-      width: svgW,
-      height: svgH,
+      width: w * this.scale,
+      height: h * this.scale,
       role: 'img',
       'aria-label': '인터랙티브 주판',
     });
@@ -131,21 +132,17 @@ class Abacus {
     svg.appendChild(this._buildDefs());
     svg.appendChild(this._buildFrame(w, h));
 
-    this._rodEls  = [];
-    this._beadEls = { heaven: [], earth: [] }; // [col][beadIdx]
-
     for (let c = 0; c < this.cols; c++) {
       this._beadEls.heaven[c] = [];
       this._beadEls.earth[c]  = [];
-      const rodX = C.FRAME_PAD_X + c * C.ROD_GAP;
-      svg.appendChild(this._buildRod(c, rodX, h));
-      svg.appendChild(this._buildHeavenBead(c, rodX));
+      const rx = C.FPX + c * C.ROD_GAP;
+      svg.appendChild(this._buildRod(rx, h));
+      svg.appendChild(this._buildHeavenBead(c, rx));
       for (let b = 0; b < C.EARTH_BEADS; b++) {
-        svg.appendChild(this._buildEarthBead(c, b, rodX));
+        svg.appendChild(this._buildEarthBead(c, b, rx));
       }
     }
 
-    // Column value labels (ones, tens, hundreds…)
     svg.appendChild(this._buildLabels(w, h));
 
     el.innerHTML = '';
@@ -155,149 +152,226 @@ class Abacus {
     el.appendChild(wrap);
   }
 
+  /* ── Defs (gradients + filters) ─────────────── */
   _buildDefs() {
-    const defs = this._svg('defs');
+    const defs = this._el('defs');
     defs.innerHTML = `
-      <linearGradient id="frameGradient" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#7a4f2a"/>
-        <stop offset="50%" stop-color="#5c3a1e"/>
-        <stop offset="100%" stop-color="#3b220e"/>
+      <!-- Wooden frame gradient -->
+      <linearGradient id="${GID.frame}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%"   stop-color="#F0A030"/>
+        <stop offset="35%"  stop-color="#C8720A"/>
+        <stop offset="70%"  stop-color="#9B4F0A"/>
+        <stop offset="100%" stop-color="#6B3005"/>
       </linearGradient>
-      <linearGradient id="rodGradient" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#a07810"/>
-        <stop offset="50%" stop-color="#e8b422"/>
-        <stop offset="100%" stop-color="#a07810"/>
+
+      <!-- Separator -->
+      <linearGradient id="${GID.sep}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%"   stop-color="#8B5500"/>
+        <stop offset="50%"  stop-color="#D4900A"/>
+        <stop offset="100%" stop-color="#8B5500"/>
       </linearGradient>
-      <radialGradient id="heavenBeadGradient" cx="35%" cy="30%" r="65%">
-        <stop offset="0%" stop-color="#fde68a"/>
-        <stop offset="60%" stop-color="#f59e0b"/>
-        <stop offset="100%" stop-color="#92400e"/>
+
+      <!-- Rod -->
+      <linearGradient id="${GID.rod}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%"   stop-color="#7A4A00"/>
+        <stop offset="40%"  stop-color="#C4840A"/>
+        <stop offset="60%"  stop-color="#C4840A"/>
+        <stop offset="100%" stop-color="#7A4A00"/>
+      </linearGradient>
+
+      <!-- Heaven bead: Blue -->
+      <radialGradient id="${GID.heaven}" cx="35%" cy="28%" r="70%">
+        <stop offset="0%"   stop-color="#90CAF9"/>
+        <stop offset="45%"  stop-color="#1565C0"/>
+        <stop offset="100%" stop-color="#0A2A7A"/>
       </radialGradient>
-      <radialGradient id="heavenBeadActiveGradient" cx="35%" cy="30%" r="65%">
-        <stop offset="0%" stop-color="#fff"/>
-        <stop offset="40%" stop-color="#fbbf24"/>
-        <stop offset="100%" stop-color="#d97706"/>
+
+      <!-- Earth bead 0: Green (closest to separator when active) -->
+      <radialGradient id="${GID.earth[0]}" cx="35%" cy="28%" r="70%">
+        <stop offset="0%"   stop-color="#A5D6A7"/>
+        <stop offset="45%"  stop-color="#2E7D32"/>
+        <stop offset="100%" stop-color="#1A4520"/>
       </radialGradient>
-      <radialGradient id="earthBeadGradient" cx="35%" cy="30%" r="65%">
-        <stop offset="0%" stop-color="#a5b4fc"/>
-        <stop offset="60%" stop-color="#6366f1"/>
-        <stop offset="100%" stop-color="#3730a3"/>
+
+      <!-- Earth bead 1: Yellow-Amber -->
+      <radialGradient id="${GID.earth[1]}" cx="35%" cy="28%" r="70%">
+        <stop offset="0%"   stop-color="#FFE082"/>
+        <stop offset="45%"  stop-color="#F9A825"/>
+        <stop offset="100%" stop-color="#C67700"/>
       </radialGradient>
-      <radialGradient id="earthBeadActiveGradient" cx="35%" cy="30%" r="65%">
-        <stop offset="0%" stop-color="#e0e7ff"/>
-        <stop offset="40%" stop-color="#818cf8"/>
-        <stop offset="100%" stop-color="#4338ca"/>
+
+      <!-- Earth bead 2: Orange -->
+      <radialGradient id="${GID.earth[2]}" cx="35%" cy="28%" r="70%">
+        <stop offset="0%"   stop-color="#FFAB91"/>
+        <stop offset="45%"  stop-color="#E64A19"/>
+        <stop offset="100%" stop-color="#8B2500"/>
       </radialGradient>
-      <filter id="beadShadow" x="-20%" y="-20%" width="140%" height="140%">
-        <feDropShadow dx="1" dy="2" stdDeviation="2" flood-opacity="0.4"/>
+
+      <!-- Earth bead 3: Red (farthest from separator when active) -->
+      <radialGradient id="${GID.earth[3]}" cx="35%" cy="28%" r="70%">
+        <stop offset="0%"   stop-color="#EF9A9A"/>
+        <stop offset="45%"  stop-color="#C62828"/>
+        <stop offset="100%" stop-color="#7F0000"/>
+      </radialGradient>
+
+      <!-- Drop shadow for all beads -->
+      <filter id="${GID.shadow}" x="-25%" y="-25%" width="150%" height="150%">
+        <feDropShadow dx="1.5" dy="2.5" stdDeviation="2.5" flood-color="rgba(0,0,0,0.55)"/>
+      </filter>
+
+      <!-- Glow for active beads -->
+      <filter id="${GID.glow}" x="-35%" y="-35%" width="170%" height="170%">
+        <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="rgba(255,255,255,0.45)"/>
+        <feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,0.4)"/>
       </filter>
     `;
     return defs;
   }
 
+  /* ── Frame ────────────────────────────────────── */
   _buildFrame(w, h) {
-    const g = this._svg('g', { class: 'abacus-frame' });
-    // Outer frame
-    g.appendChild(this._svg('rect', {
-      x: 0, y: 0, width: w, height: h,
-      rx: 12, ry: 12,
-      class: 'abacus-frame-outer',
+    const g = this._el('g', { class: 'abacus-frame-g' });
+
+    // Outer frame body
+    g.appendChild(this._el('rect', {
+      x: 0, y: 0, width: w, height: h, rx: 14, ry: 14,
+      fill: `url(#${GID.frame})`,
+      stroke: '#5A2A00', 'stroke-width': 2,
     }));
-    // Inner recess
-    g.appendChild(this._svg('rect', {
-      x: 6, y: 6, width: w - 12, height: h - 12,
-      rx: 8, ry: 8,
-      fill: '#2d1a08', opacity: 0.5,
+
+    // Inner playing field (dark background)
+    const ix = 10, iy = 10;
+    g.appendChild(this._el('rect', {
+      x: ix, y: iy, width: w - ix*2, height: h - iy*2, rx: 6, ry: 6,
+      fill: '#1E0E00', opacity: 0.55,
     }));
+
     // Separator bar
-    g.appendChild(this._svg('rect', {
-      x: 8, y: SEP_Y - 1, width: w - 16, height: C.SEP_HEIGHT + 2,
-      fill: 'url(#rodGradient)', rx: 2,
-      class: 'abacus-separator-line',
+    g.appendChild(this._el('rect', {
+      x: 8, y: SEP_Y, width: w - 16, height: C.SEP_H, rx: 3, ry: 3,
+      fill: `url(#${GID.sep})`,
+      stroke: '#8B5500', 'stroke-width': 1,
     }));
+
+    // Subtle wood grain lines on frame (decorative)
+    for (let i = 0; i < 3; i++) {
+      const lineY = 4 + i * 3;
+      g.appendChild(this._el('line', {
+        x1: 14, y1: lineY, x2: w - 14, y2: lineY,
+        stroke: 'rgba(255,200,100,0.15)', 'stroke-width': 1,
+      }));
+      g.appendChild(this._el('line', {
+        x1: 14, y1: h - lineY, x2: w - 14, y2: h - lineY,
+        stroke: 'rgba(0,0,0,0.2)', 'stroke-width': 1,
+      }));
+    }
+
     return g;
   }
 
-  _buildRod(col, x, h) {
-    return this._svg('line', {
-      class: 'abacus-rod',
-      x1: x, y1: C.FRAME_PAD_Y,
-      x2: x, y2: h - C.FRAME_PAD_Y,
+  /* ── Rod ──────────────────────────────────────── */
+  _buildRod(x, h) {
+    return this._el('line', {
+      x1: x, y1: C.FPY + 2,
+      x2: x, y2: h - C.FPY - 2,
+      stroke: `url(#${GID.rod})`,
+      'stroke-width': 3.5,
+      'stroke-linecap': 'round',
     });
   }
 
-  _buildHeavenBead(col, x) {
-    const rx = C.BEAD_W / 2;
-    const ry = C.BEAD_H;
-    // Heaven bead: 1 bead above separator
-    // Inactive: near top; Active: near separator
-    const inactiveY = C.FRAME_PAD_Y + ry + 4;
-    const activeY   = SEP_Y - ry - 4;
+  /* ── Bead helpers ─────────────────────────────── */
+  // Returns hexagonal path centered at origin
+  _hexPath(hw, hh) {
+    const cx = hw * 0.52;  // corner x — how "pointy" or "barrel-like"
+    return `M ${-hw} 0 L ${-cx} ${-hh} L ${cx} ${-hh} L ${hw} 0 L ${cx} ${hh} L ${-cx} ${hh} Z`;
+  }
 
-    const g = this._svg('g', {
-      class: 'bead heaven-bead',
-      'data-col': col,
-      'data-type': 'heaven',
+  // Build a complete bead <g> element
+  _makeBead(gradId, inactiveY, activeY, col, type, idx = 0) {
+    const hw = C.BW, hh = C.BH;
+    const x  = C.FPX + col * C.ROD_GAP;
+
+    const g = this._el('g', {
+      class: 'bead bead-inactive',
       style: `cursor:${this.readonly ? 'default' : 'pointer'}`,
-      transform: `translate(${x}, ${inactiveY})`,
+      transform: `translate(${x},${inactiveY})`,
     });
+    // Store metadata
+    g.dataset.col      = col;
+    g.dataset.type     = type;
+    g.dataset.idx      = idx;
     g.dataset.inactiveY = inactiveY;
     g.dataset.activeY   = activeY;
-    g.dataset.col       = col;
-    g.dataset.type      = 'heaven';
+    g.dataset.x         = x;
 
-    g.appendChild(this._svg('ellipse', { rx, ry, class: 'bead-body-heaven', filter: 'url(#beadShadow)' }));
-    g.appendChild(this._svg('ellipse', { rx: rx * 0.5, ry: ry * 0.4, cx: -rx * 0.2, cy: -ry * 0.3, class: 'bead-shine' }));
-    g.appendChild(this._svg('ellipse', { rx, ry, class: 'bead-rim' }));
+    // Shadow/glow (applied to body)
+    const body = this._el('path', {
+      d: this._hexPath(hw, hh),
+      fill: `url(#${gradId})`,
+      filter: `url(#${GID.shadow})`,
+      class: 'bead-body',
+    });
+    g.appendChild(body);
 
+    // Upper-left highlight shine
+    const shineHw = hw * 0.46;
+    const shineHh = hh * 0.68;
+    const shineCx = shineHw * 0.55;
+    const shine = this._el('path', {
+      d: `M ${-shineHw} 0 L ${-shineCx} ${-shineHh} L ${shineCx} ${-shineHh} L ${shineHw} 0 Z`,
+      fill: 'rgba(255,255,255,0.42)',
+      class: 'bead-shine',
+    });
+    g.appendChild(shine);
+
+    // Bottom shadow accent
+    const shdHw = hw * 0.35;
+    const shdHh = hh * 0.55;
+    const shdCx = shdHw * 0.55;
+    const bottomShd = this._el('path', {
+      d: `M ${-shdHw} 0 L ${-shdCx} ${shdHh} L ${shdCx} ${shdHh} L ${shdHw} 0 Z`,
+      fill: 'rgba(0,0,0,0.22)',
+      class: 'bead-bottom-shadow',
+    });
+    g.appendChild(bottomShd);
+
+    return g;
+  }
+
+  /* ── Heaven Bead ────────────────────────────────── */
+  _buildHeavenBead(col, x) {
+    const g = this._makeBead(GID.heaven, HBY_INACTIVE, HBY_ACTIVE, col, 'heaven');
     this._beadEls.heaven[col][0] = g;
     return g;
   }
 
+  /* ── Earth Bead ─────────────────────────────────── */
   _buildEarthBead(col, idx, x) {
-    const rx = C.BEAD_W / 2;
-    const ry = C.BEAD_H;
-    const beadSlotH = ry * 2 + 6;
-    const earthTop  = SEP_Y + C.SEP_HEIGHT + 6;
-
-    // Inactive: near bottom (each bead stacked from bottom)
-    // bead idx=0 is the one closest to separator
-    const inactiveY = earthTop + (C.EARTH_BEADS - 1 - idx) * beadSlotH + ry + (EARTH_SECTION_H - C.EARTH_BEADS * beadSlotH) / 2 + 4;
-    const activeY   = earthTop + idx * beadSlotH + ry + 4;
-
-    const g = this._svg('g', {
-      class: 'bead earth-bead',
-      'data-col': col,
-      'data-type': 'earth',
-      'data-idx': idx,
-      style: `cursor:${this.readonly ? 'default' : 'pointer'}`,
-      transform: `translate(${x}, ${inactiveY})`,
-    });
-    g.dataset.inactiveY = inactiveY;
-    g.dataset.activeY   = activeY;
-    g.dataset.col       = col;
-    g.dataset.type      = 'earth';
-    g.dataset.idx       = idx;
-
-    g.appendChild(this._svg('ellipse', { rx, ry, class: 'bead-body-earth', filter: 'url(#beadShadow)' }));
-    g.appendChild(this._svg('ellipse', { rx: rx * 0.5, ry: ry * 0.4, cx: -rx * 0.2, cy: -ry * 0.3, class: 'bead-shine' }));
-    g.appendChild(this._svg('ellipse', { rx, ry, class: 'bead-rim' }));
-
+    const gradId = GID.earth[idx] ?? GID.earth[3];
+    const g = this._makeBead(
+      gradId,
+      earthInactiveY(idx),
+      earthActiveY(idx),
+      col, 'earth', idx
+    );
     this._beadEls.earth[col][idx] = g;
     return g;
   }
 
+  /* ── Labels ──────────────────────────────────────── */
   _buildLabels(w, h) {
-    const g = this._svg('g', { class: 'abacus-labels' });
-    const labels = ['백만', '십만', '만', '천', '백', '십', '일'];
+    const g = this._el('g');
+    const labels = COL_LABELS.slice(COL_LABELS.length - this.cols);
     for (let c = 0; c < this.cols; c++) {
-      const x = C.FRAME_PAD_X + c * C.ROD_GAP;
-      const t = this._svg('text', {
-        x, y: h - 6,
+      const x = C.FPX + c * C.ROD_GAP;
+      const t = this._el('text', {
+        x, y: h - 5,
         'text-anchor': 'middle',
-        fill: 'rgba(255,255,255,0.3)',
+        fill: 'rgba(255,220,130,0.45)',
         'font-size': '8',
         'font-family': 'Noto Sans KR, sans-serif',
+        'font-weight': '500',
       });
       t.textContent = labels[c] || '';
       g.appendChild(t);
@@ -305,8 +379,7 @@ class Abacus {
     return g;
   }
 
-  /* ---------- Events ---------- */
-
+  /* ── Events ──────────────────────────────────────── */
   _attachEvents() {
     if (this.readonly) return;
     const el = document.getElementById(this.containerId);
@@ -319,38 +392,20 @@ class Abacus {
       const type = bead.dataset.type;
 
       if (type === 'heaven') {
-        this._toggleHeavenBead(col);
+        this.heavenState[col] ^= 1;
+        this._updateHeavenBead(col);
       } else {
         const idx = parseInt(bead.dataset.idx);
-        this._toggleEarthBead(col, idx);
+        const cur = this.earthState[col];
+        this.earthState[col] = cur <= idx ? idx + 1 : idx;
+        this._updateEarthBeads(col);
       }
-
-      this._notifyChange();
+      this._notify();
     });
   }
 
-  _toggleHeavenBead(col) {
-    this.heavenState[col] = this.heavenState[col] === 0 ? 1 : 0;
-    this._updateHeavenBead(col);
-  }
-
-  _toggleEarthBead(col, clickedIdx) {
-    // Clicking bead at idx:
-    // if currently earthState[col] > clickedIdx → we're activating bead (push UP)
-    //   → set earthState = clickedIdx + 1
-    // else → deactivate, set to clickedIdx
-    const cur = this.earthState[col];
-    if (cur <= clickedIdx) {
-      this.earthState[col] = clickedIdx + 1;
-    } else {
-      this.earthState[col] = clickedIdx;
-    }
-    this._updateEarthBeads(col);
-  }
-
-  /* ---------- DOM Updates ---------- */
-
-  _updateAllBeads() {
+  /* ── DOM Updates ─────────────────────────────────── */
+  _updateAll() {
     for (let c = 0; c < this.cols; c++) {
       this._updateHeavenBead(c);
       this._updateEarthBeads(c);
@@ -361,60 +416,64 @@ class Abacus {
     const g = this._beadEls.heaven[col]?.[0];
     if (!g) return;
     const isActive = this.heavenState[col] === 1;
-    const y = isActive ? parseFloat(g.dataset.activeY) : parseFloat(g.dataset.inactiveY);
-    const x = C.FRAME_PAD_X + col * C.ROD_GAP;
-    g.setAttribute('transform', `translate(${x}, ${y})`);
-    g.classList.toggle('bead-active', isActive);
+    const y = isActive ? HBY_ACTIVE : HBY_INACTIVE;
+    const x = parseFloat(g.dataset.x);
+    g.setAttribute('transform', `translate(${x},${y})`);
+    this._setActiveClass(g, isActive);
   }
 
   _updateEarthBeads(col) {
-    const activeCount = this.earthState[col]; // 0..4
+    const n = this.earthState[col];
     for (let b = 0; b < C.EARTH_BEADS; b++) {
       const g = this._beadEls.earth[col]?.[b];
       if (!g) continue;
-      const isActive = b < activeCount;
-      const y = isActive ? parseFloat(g.dataset.activeY) : parseFloat(g.dataset.inactiveY);
-      const x = C.FRAME_PAD_X + col * C.ROD_GAP;
-      g.setAttribute('transform', `translate(${x}, ${y})`);
-      g.classList.toggle('bead-active', isActive);
+      const isActive = b < n;
+      const y = isActive ? earthActiveY(b) : earthInactiveY(b);
+      const x = parseFloat(g.dataset.x);
+      g.setAttribute('transform', `translate(${x},${y})`);
+      this._setActiveClass(g, isActive);
     }
   }
 
-  /* ---------- Helpers ---------- */
-
-  _notifyChange() {
-    if (this.onChange) {
-      this.onChange(this.getValue());
+  _setActiveClass(g, isActive) {
+    if (isActive) {
+      g.classList.remove('bead-inactive');
+      g.classList.add('bead-active');
+      const body = g.querySelector('.bead-body');
+      if (body) body.setAttribute('filter', `url(#${GID.glow})`);
+    } else {
+      g.classList.remove('bead-active');
+      g.classList.add('bead-inactive');
+      const body = g.querySelector('.bead-body');
+      if (body) body.setAttribute('filter', `url(#${GID.shadow})`);
     }
   }
 
-  _svg(tag, attrs = {}) {
+  /* ── Helpers ──────────────────────────────────────── */
+  _notify() {
+    if (this.onChange) this.onChange(this.getValue());
+  }
+
+  _el(tag, attrs = {}) {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      el.setAttribute(k, v);
-    }
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
     return el;
   }
 }
 
 /* ===================================================
-   MINI ABACUS (Hero Preview — decorative, 5-col)
+   MINI ABACUS (Hero decorative — 5 cols)
    =================================================== */
 function createMiniAbacus(containerId) {
   return new Abacus(containerId, {
     cols: 5,
-    scale: 0.85,
+    scale: 0.88,
     onChange: (val) => {
       const el = document.getElementById('hero-display');
-      if (el) {
-        el.textContent = val.toLocaleString('ko-KR');
-        el.style.animation = 'none';
-        requestAnimationFrame(() => { el.style.animation = ''; });
-      }
+      if (el) el.textContent = val.toLocaleString('ko-KR');
     },
   });
 }
 
-// Export for use in other modules
 window.Abacus = Abacus;
 window.createMiniAbacus = createMiniAbacus;
