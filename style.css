@@ -412,7 +412,7 @@ img { max-width: 100%; }
 .w-full { width: 100%; justify-content: center; }
 
 /* ===================================================
-   ABACUS COMPONENT
+   ABACUS COMPONENT  (v2 — hexagonal beads)
    =================================================== */
 .abacus-svg-wrap {
   display: flex;
@@ -421,42 +421,61 @@ img { max-width: 100%; }
   padding: 8px 0;
 }
 .abacus-svg {
-  cursor: pointer;
   user-select: none;
-  filter: drop-shadow(0 8px 24px rgba(0,0,0,0.5));
+  filter: drop-shadow(0 10px 32px rgba(0,0,0,0.6));
   transition: filter var(--transition-base);
   max-width: 100%;
   height: auto;
+  overflow: visible;
 }
-.abacus-svg:hover { filter: drop-shadow(0 10px 30px rgba(0,0,0,0.6)); }
+.abacus-svg:hover { filter: drop-shadow(0 14px 40px rgba(0,0,0,0.7)) drop-shadow(0 0 20px rgba(200,120,10,0.15)); }
 
-/* Frame */
-.abacus-frame-outer { fill: url(#frameGradient); stroke: #3b220e; stroke-width: 2; }
-.abacus-frame-inner { fill: url(#frameGradient); }
-.abacus-separator-line { stroke: var(--abacus-separator); stroke-width: 3; }
-
-/* Rods */
-.abacus-rod { stroke: url(#rodGradient); stroke-width: 2.5; stroke-linecap: round; }
-
-/* Beads */
+/* ── Bead base ──────────────────────────────────── */
 .bead {
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* smooth bounce animation when beads move */
+  transition: transform 0.22s cubic-bezier(0.34, 1.45, 0.64, 1);
   cursor: pointer;
 }
-.bead:hover { filter: brightness(1.2); }
-.bead-body-heaven { fill: url(#heavenBeadGradient); }
-.bead-body-earth { fill: url(#earthBeadGradient); }
-.bead-shine { fill: rgba(255,255,255,0.35); }
-.bead-rim { fill: none; stroke: rgba(255,255,255,0.2); stroke-width: 0.5; }
-.bead-active .bead-body-heaven { fill: url(#heavenBeadActiveGradient); filter: drop-shadow(0 0 6px rgba(245,158,11,0.8)); }
-.bead-active .bead-body-earth { fill: url(#earthBeadActiveGradient); filter: drop-shadow(0 0 6px rgba(99,102,241,0.8)); }
+.bead:hover .bead-body {
+  filter: brightness(1.25) url(#ag_shadow) !important;
+}
 
-/* Abacus display */
+/* ── Inactive state: dimmed, pushed away ────────── */
+.bead-inactive {
+  opacity: 0.48;
+  /* scale-down subtly to look "resting" */
+  transform-origin: center;
+}
+/* Override the transform set by JS (scale is applied via SVG transform, not CSS) */
+.bead-inactive .bead-shine {
+  opacity: 0.5;
+}
+
+/* ── Active state: bright, near separator ───────── */
+.bead-active {
+  opacity: 1;
+}
+.bead-active .bead-shine {
+  opacity: 1;
+  fill: rgba(255,255,255,0.55);
+}
+
+/* ── Shine & shadow paths ────────────────────────── */
+.bead-shine       { pointer-events: none; }
+.bead-bottom-shadow { pointer-events: none; }
+
+/* ── Abacus value display ────────────────────────── */
 .abacus-display {
   text-align: center;
   margin-bottom: 12px;
 }
-.current-value-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+.current-value-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 4px;
+}
 .current-value {
   font-family: var(--font-display);
   font-size: 2.5rem;
@@ -464,9 +483,36 @@ img { max-width: 100%; }
   color: var(--color-primary);
   text-shadow: 0 0 20px rgba(245,158,11,0.4);
   letter-spacing: 0.05em;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast);
 }
 .abacus-controls-bottom { text-align: center; margin-top: 12px; }
+
+/* ── Bead color legend (decorative, used in tutorial) ── */
+.bead-legend {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.bead-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.bead-legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.bead-legend-dot.heaven { background: #1E88E5; }
+.bead-legend-dot.earth0 { background: #2E7D32; }
+.bead-legend-dot.earth1 { background: #F9A825; }
+.bead-legend-dot.earth2 { background: #E64A19; }
+.bead-legend-dot.earth3 { background: #C62828; }
 
 /* ===================================================
    LEARN PAGE
